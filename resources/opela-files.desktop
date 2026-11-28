@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Fichiers
+Comment=Parcourir les fichiers
+Exec=opela-files
+Categories=System;
+OnlyShowIn=Opela;
