@@ -1,0 +1,93 @@
+import { TextButton, Theme } from "@opela";
+
+// Boîte de saisie d'un nom, par-dessus la fenêtre. Entrée valide, Échap annule, un clic à
+// l'extérieur annule aussi. À instancier avec `if` : le champ prend le focus à la création.
+export component NamePrompt inherits Rectangle {
+    in property <string> title;
+    in property <string> initial;
+
+    callback accepted(string);
+    callback closed();
+
+    background: #00000099;
+
+    // Intercepte les clics pour qu'ils n'atteignent pas la fenêtre dessous.
+    TouchArea {
+        clicked => { root.closed(); }
+    }
+
+    Rectangle {
+        width: min(root.width - 48px, 360px);
+        height: column.preferred-height + Theme.spacing * 4;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: Theme.radius;
+        background: Theme.sidebar;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        TouchArea { }
+
+        column := VerticalLayout {
+            x: Theme.spacing * 2;
+            y: Theme.spacing * 2;
+            width: parent.width - Theme.spacing * 4;
+            spacing: Theme.spacing;
+
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-family: Theme.font-family;
+                font-size: Theme.font-size-body;
+                font-weight: 700;
+            }
+
+            Rectangle {
+                height: 36px;
+                border-radius: Theme.radius - 6px;
+                background: Theme.background;
+                border-width: 1px;
+                border-color: Theme.accent;
+
+                input := TextInput {
+                    x: 8px;
+                    width: parent.width - 16px;
+                    height: parent.height;
+                    text: root.initial;
+                    color: Theme.text;
+                    selection-background-color: Theme.accent;
+                    font-family: Theme.font-family;
+                    font-size: Theme.font-size-body;
+                    vertical-alignment: center;
+                    single-line: true;
+                    init => {
+                        self.focus();
+                        self.select-all();
+                    }
+                    accepted => { root.accepted(self.text); }
+                    key-pressed(event) => {
+                        if event.text == Key.Escape {
+                            root.closed();
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                TextButton {
+                    text: "Annuler";
+                    clicked => { root.closed(); }
+                }
+                TextButton {
+                    text: "Valider";
+                    highlighted: true;
+                    clicked => { root.accepted(input.text); }
+                }
+            }
+        }
+    }
+}

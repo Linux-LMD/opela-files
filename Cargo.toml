@@ -1,0 +1,22 @@
+[package]
+name = "opela-files"
+description = "Gestionnaire de fichiers d'Opela"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+opela.workspace = true
+slint = { workspace = true, features = [
+    "std", "compat-1-2", "backend-winit", "backend-winit-wayland", "renderer-software", "software-renderer-systemfonts",
+] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[build-dependencies]
+slint-build.workspace = true

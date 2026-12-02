@@ -1,0 +1,198 @@
+import { ListView } from "std-widgets.slint";
+import { AppFrame, EmptyState, Sidebar, TextButton, Theme } from "@opela";
+import { FileEntry, FileRow } from "file-row.slint";
+import { NamePrompt } from "name-prompt.slint";
+
+export { FileEntry, Theme }
+
+export component MainWindow inherits Window {
+    in property <[string]> places;
+    in property <[FileEntry]> entries;
+    in property <string> path;
+    in property <string> error;
+    in property <bool> can-go-up;
+    in property <bool> in-trash;
+    in property <bool> show-hidden;
+    in property <int> selection-count;
+    // Curseur clavier (-1 : aucun).
+    in-out property <int> current-index: -1;
+    // Emplacement actif dans la barre latérale (-1 : chemin libre).
+    in-out property <int> place-index: 0;
+
+    callback quit-requested();
+    callback place-activated(int);
+    callback row-clicked(int, bool);
+    callback row-opened(int);
+    callback move-current(int);
+    callback open-current();
+    callback go-up();
+    callback new-folder();
+    callback rename-selected();
+    callback trash-selected();
+    callback toggle-hidden();
+    callback prompt-accepted(string);
+
+    // Ouvre la boîte de saisie avec un titre et un texte initial.
+    public function open-prompt(title: string, initial: string) {
+        prompt-title = title;
+        prompt-initial = initial;
+        prompt-open = true;
+    }
+    public function close-prompt() {
+        prompt-open = false;
+        list-scope.focus();
+    }
+    public function focus-list() { list-scope.focus(); }
+
+    property <bool> prompt-open: false;
+    property <string> prompt-title;
+    property <string> prompt-initial;
+    property <length> row-pitch: 36px;
+
+    title: "Fichiers";
+    preferred-width: 820px;
+    preferred-height: 560px;
+    min-width: 420px;
+    min-height: 300px;
+    background: Theme.background;
+
+    // Garde le curseur clavier visible.
+    function reveal(index: int) {
+        if index < 0 { return; }
+        if index * row-pitch < -list.content-y {
+            list.content-y = -index * row-pitch;
+        } else if (index + 1) * row-pitch > -list.content-y + list.visible-height {
+            list.content-y = -((index + 1) * row-pitch - list.visible-height);
+        }
+    }
+
+    AppFrame {
+        quit-requested => { root.quit-requested(); }
+
+        sidebar := Sidebar {
+            x: 0;
+            y: 0;
+            width: 200px;
+            height: root.height;
+            model: root.places;
+            current-index <=> root.place-index;
+            activated(index) => {
+                root.place-activated(index);
+                list-scope.focus();
+            }
+        }
+
+        content := Rectangle {
+            x: sidebar.width + Theme.spacing;
+            y: Theme.spacing;
+            width: root.width - self.x - Theme.spacing;
+            height: root.height - Theme.spacing * 2;
+
+            VerticalLayout {
+                spacing: 8px;
+
+                Text {
+                    text: root.path;
+                    color: Theme.text;
+                    font-family: Theme.font-family;
+                    font-size: Theme.font-size-body;
+                    font-weight: 700;
+                    overflow: elide;
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    TextButton {
+                        text: "Parent";
+                        enabled: root.can-go-up;
+                        clicked => { root.go-up(); }
+                    }
+                    TextButton {
+                        text: "Nouveau dossier";
+                        enabled: !root.in-trash;
+                        clicked => { root.new-folder(); }
+                    }
+                    TextButton {
+                        text: "Renommer";
+                        enabled: root.selection-count == 1;
+                        clicked => { root.rename-selected(); }
+                    }
+                    TextButton {
+                        text: "Mettre à la corbeille";
+                        enabled: root.selection-count > 0 && !root.in-trash;
+                        clicked => { root.trash-selected(); }
+                    }
+                    TextButton {
+                        text: "Fichiers cachés";
+                        highlighted: root.show-hidden;
+                        clicked => { root.toggle-hidden(); }
+                    }
+                    Rectangle { }
+                }
+
+                if root.error != "": Text {
+                    text: root.error;
+                    color: #e0707a;
+                    font-family: Theme.font-family;
+                    font-size: Theme.font-size-small;
+                    wrap: word-wrap;
+                }
+
+                // Flèches : déplacer ; Entrée : ouvrir ; Retour arrière : parent ;
+                // F2 : renommer ; Suppr : corbeille.
+                list-scope := FocusScope {
+                    init => { self.focus(); }
+                    key-pressed(event) => {
+                        if event.text == Key.DownArrow {
+                            root.move-current(1);
+                            root.reveal(root.current-index);
+                        } else if event.text == Key.UpArrow {
+                            root.move-current(-1);
+                            root.reveal(root.current-index);
+                        } else if event.text == Key.Return {
+                            root.open-current();
+                        } else if event.text == Key.Backspace {
+                            root.go-up();
+                        } else if event.text == Key.F2 {
+                            root.rename-selected();
+                        } else if event.text == Key.Delete {
+                            root.trash-selected();
+                        } else {
+                            return reject;
+                        }
+                        accept
+                    }
+
+                    list := ListView {
+                        for entry[index] in root.entries: FileRow {
+                            entry: entry;
+                            current: index == root.current-index && list-scope.has-focus;
+                            clicked(ctrl) => {
+                                list-scope.focus();
+                                root.row-clicked(index, ctrl);
+                            }
+                            opened => { root.row-opened(index); }
+                        }
+                    }
+
+                    if root.entries.length == 0: EmptyState {
+                        y: (parent.height - self.height) / 2;
+                        width: parent.width;
+                        title: root.in-trash ? "Corbeille vide" : "Dossier vide";
+                    }
+                }
+            }
+        }
+
+        if root.prompt-open: NamePrompt {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            title: root.prompt-title;
+            initial: root.prompt-initial;
+            accepted(name) => { root.prompt-accepted(name); }
+            closed => { root.close-prompt(); }
+        }
+    }
+}

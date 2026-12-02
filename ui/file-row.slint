@@ -1,0 +1,86 @@
+import { IconPaths, Theme } from "@opela";
+
+// Une ligne affichée dans la liste.
+export struct FileEntry {
+    name: string,
+    path: string,
+    is-dir: bool,
+    size: string,
+    modified: string,
+    selected: bool,
+}
+
+// Une ligne de la liste : icône, nom, taille et date. `current` marque le curseur clavier.
+export component FileRow inherits Rectangle {
+    in property <FileEntry> entry;
+    in property <bool> current: false;
+
+    // Le paramètre indique si Ctrl était enfoncé.
+    callback clicked(bool);
+    callback opened();
+
+    height: 36px;
+    border-radius: Theme.radius - 6px;
+    background: entry.selected ? Theme.surface-selected : touch.has-hover ? Theme.surface-hover : transparent;
+    border-width: current ? 1px : 0px;
+    border-color: Theme.border;
+
+    icon := Path {
+        x: 8px;
+        y: (parent.height - self.height) / 2;
+        width: 22px;
+        height: 22px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: entry.is-dir ? IconPaths.folder : IconPaths.file;
+        stroke: entry.is-dir ? Theme.accent : Theme.text-muted;
+        stroke-width: 1.5px;
+    }
+
+    date := Text {
+        x: parent.width - self.width - 8px;
+        width: parent.width > 480px ? 120px : 0px;
+        height: parent.height;
+        visible: self.width > 0;
+        text: entry.modified;
+        color: Theme.text-muted;
+        font-family: Theme.font-family;
+        font-size: Theme.font-size-small;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    size := Text {
+        x: date.x - self.width - Theme.spacing;
+        width: 80px;
+        height: parent.height;
+        text: entry.size;
+        color: Theme.text-muted;
+        font-family: Theme.font-family;
+        font-size: Theme.font-size-small;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+
+    Text {
+        x: icon.x + icon.width + Theme.spacing;
+        width: max(0px, size.x - self.x - Theme.spacing);
+        height: parent.height;
+        text: entry.name;
+        color: Theme.text;
+        font-family: Theme.font-family;
+        font-size: Theme.font-size-body;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    touch := TouchArea {
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                root.clicked(event.modifiers.control);
+            }
+        }
+        double-clicked => { root.opened(); }
+    }
+}
