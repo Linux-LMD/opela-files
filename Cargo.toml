@@ -9,9 +9,7 @@ license.workspace = true
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 opela.workspace = true
-slint = { workspace = true, features = [
-    "std", "compat-1-2", "backend-winit", "backend-winit-wayland", "renderer-software", "software-renderer-systemfonts",
-] }
+slint.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
